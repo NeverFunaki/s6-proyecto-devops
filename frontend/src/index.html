@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo de documentos de consulta</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Catálogo de documentos de consulta</h1>
+    <p>Unidad administrativa · versión única y verificable de cada documento</p>
+  </header>
+
+  <main>
+    <section class="estado">
+      <h2>Estado del servicio</h2>
+      <p id="estado-api" class="badge pendiente">Consultando…</p>
+    </section>
+
+    <section>
+      <h2>Documentos</h2>
+      <label for="filtro">Filtrar por categoría:</label>
+      <select id="filtro">
+        <option value="">Todas</option>
+      </select>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Título</th><th>Categoría</th><th>Versión</th><th>Estado</th></tr>
+        </thead>
+        <tbody id="tabla"></tbody>
+      </table>
+      <p id="resumen"></p>
+    </section>
+  </main>
+
+  <footer>IACC · DevOps · Tarea Unidad 2</footer>
+  <script src="app.js"></script>
+</body>
+</html>

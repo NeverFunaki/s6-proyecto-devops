@@ -1,0 +1,62 @@
+# =====================================================================
+# compose.yaml - Catálogo de documentos de consulta (DevOps, Unidad 2)
+# Flujo: Navegador -> frontend (Nginx) -> api (Flask) por red interna
+# =====================================================================
+
+services:
+
+  # ------------------------- API (Python Flask) ----------------------
+  api:
+    build:
+      context: ./api              # Carpeta con el Dockerfile de la API
+    image: catalogo-api:1.0
+    container_name: catalogo-api
+    environment:
+      # Valores tomados del archivo .env (ver .env.example); con valor por defecto
+      APP_ENV: ${APP_ENV:-desarrollo}
+      API_PORT: ${API_PORT:-5000}
+    # SIN "ports": la API NO se expone al equipo anfitrión.
+    # Solo es accesible dentro de la red interna "red-catalogo".
+    expose:
+      - "5000"
+    networks:
+      - red-catalogo
+    restart: unless-stopped       # Reinicio automático salvo detención manual
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # ------------------------- Frontend (Nginx) ------------------------
+  frontend:
+    build:
+      context: ./frontend         # Carpeta con el Dockerfile del frontend
+    image: catalogo-frontend:1.0
+    container_name: catalogo-frontend
+    ports:
+      - "8080:80"                 # Único puerto publicado: http://localhost:8080
+    depends_on:
+      api:
+        condition: service_healthy   # Espera a que la API esté sana
+    networks:
+      - red-catalogo
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      # Volumen para los registros de acceso de Nginx (persisten entre reinicios)
+      - logs-frontend:/var/log/nginx
+
+# ----------------------------- Redes --------------------------------
+networks:
+  red-catalogo:
+    driver: bridge                # Red propia; los servicios se resuelven por nombre
+
+# ---------------------------- Volúmenes -----------------------------
+volumes:
+  logs-frontend:

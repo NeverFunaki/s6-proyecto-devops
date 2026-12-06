@@ -1,0 +1,98 @@
+name: CI Pipeline - Catalogo de documentos
+
+# Se activa con push y pull_request hacia main
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # ---------------------------- BUILD ----------------------------
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Build de imágenes (frontend y api)
+        run: docker compose build
+
+  # ---------------------------- TEST -----------------------------
+  test:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de pruebas
+        run: pip install -r api/requirements-dev.txt
+
+      - name: Pruebas unitarias de la API (/health y /api/documentos)
+        run: pytest api/tests -v
+
+      - name: Levantar servicios para pruebas de integración
+        run: docker compose up -d --build
+
+      - name: Esperar a que la API esté sana
+        run: |
+          for i in $(seq 1 20); do
+            estado=$(docker inspect --format '{{.State.Health.Status}}' catalogo-api)
+            echo "Intento $i: api = $estado"
+            [ "$estado" = "healthy" ] && exit 0
+            sleep 3
+          done
+          docker compose logs
+          exit 1
+
+      - name: Probar endpoint /health vía frontend
+        run: curl -sf http://localhost:8080/health
+
+      - name: Probar endpoint contextual /api/documentos vía frontend
+        run: curl -sf http://localhost:8080/api/documentos | grep -q '"documentos"'
+
+      - name: Mostrar logs si algo falla
+        if: failure()
+        run: docker compose logs
+
+      - name: Detener servicios
+        if: always()
+        run: docker compose down -v
+
+  # ------------------- VALIDACIÓN DE COMPOSE ---------------------
+  validate-compose:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar .env desde el ejemplo (valores ficticios)
+        run: cp .env.example .env
+
+      - name: Validar compose.yaml
+        run: docker compose config
+
+  # ---------------------- DEPLOY SIMULADO ------------------------
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [test, validate-compose]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Deploy simulado (no publica en servidores externos)
+        run: |
+          echo "=== DEPLOY SIMULADO ==="
+          echo "Comando que se ejecutaría en el servidor destino:"
+          echo "  docker compose up -d --build"
+          echo "Verificación posterior:"
+          echo "  docker compose ps && curl -f http://localhost:8080/health"
+          echo "No se publica nada en servidores externos."
